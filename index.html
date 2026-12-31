@@ -270,6 +270,28 @@
       flex-direction: column;
       align-items: stretch;
       gap: 12px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  max-height 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  padding 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.25s ease,
+                  border-width 0.35s ease;
+    }
+
+    .stage.is-spinning {
+      gap: 0;
+      justify-content: center;
+    }
+
+    .stage.is-spinning .stage-panel {
+      width: 0 !important;
+      max-width: 0;
+      max-height: 0;
+      padding: 0;
+      border-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+      margin: 0;
     }
 
     .stage-panel .header-actions {
@@ -1648,20 +1670,23 @@
         return `hsl(${hue}, 88%, 54%)`;
       }
 
+      let currentWheelSize = 360;
+
       // Dynamic wheel size based on active items count & viewport
       function updateWheelSize() {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const isDesktopSideLayout = vw >= 960;
-        const availW = isDesktopSideLayout ? Math.min(vw - 310, 1280) : vw - 32;
-        const availH = isDesktopSideLayout ? vh - 96 : vh - 200;
-        const maxPossible = Math.max(280, Math.min(availW, availH, 1120));
-        const minBase = Math.round(maxPossible * 0.94);
+        const availW = (isDesktopSideLayout && !isSpinning) ? Math.min(vw - 310, 1280) : vw - 32;
+        const availH = isSpinning ? vh - 76 : (isDesktopSideLayout ? vh - 96 : vh - 200);
+        const maxPossible = Math.max(280, Math.min(availW, availH, 1180));
+        const minBase = isSpinning ? maxPossible : Math.round(maxPossible * 0.94);
 
         // Grow wheel smoothly as item count increases (from 2 up to 16+)
         const count = getActiveItems().length;
         const growthFactor = count <= 2 ? 0 : Math.min(1, (count - 2) / 14);
         const size = Math.max(260, Math.round(minBase + (maxPossible - minBase) * growthFactor));
+        currentWheelSize = size;
 
         wheelWrapper.style.width = `${size}px`;
         wheelWrapper.style.height = `${size}px`;
@@ -1675,7 +1700,7 @@
       }
 
       function drawWheel(displaySize) {
-        const size = displaySize || wheelWrapper.clientWidth || 360;
+        const size = displaySize || currentWheelSize || wheelWrapper.clientWidth || 360;
         const cx = size / 2;
         const cy = size / 2;
         const outerRadius = size / 2 - 4;
@@ -1893,8 +1918,10 @@
 
         ensureAudioContext();
         isSpinning = true;
+        adminStage.classList.add('is-spinning');
         wheelWrapper.classList.add('spinning');
         syncUI();
+        updateWheelSize();
 
         const cfg = SPIN_LEVELS[spinLevel] || SPIN_LEVELS[3];
         const startRotation = rotation;
@@ -1937,9 +1964,11 @@
           } else {
             rotation = rotation % (Math.PI * 2);
             isSpinning = false;
+            adminStage.classList.remove('is-spinning');
             wheelWrapper.classList.remove('spinning');
             wheelPointer.classList.remove('tick');
             syncUI();
+            updateWheelSize();
             announceWinner();
           }
         }
