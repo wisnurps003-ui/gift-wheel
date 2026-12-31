@@ -997,7 +997,8 @@
     }
 
     /* Mobile Join View */
-    .mobile-join-view {
+    .mobile-join-view,
+    .remote-host-view {
       flex: 1;
       display: flex;
       align-items: center;
@@ -1006,8 +1007,57 @@
     }
 
     .mobile-join-view[hidden],
+    .remote-host-view[hidden],
     .stage[hidden] {
       display: none;
+    }
+
+    .remote-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(22, 29, 53, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .remote-winner-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .remote-winner-box[hidden] {
+      display: none;
+    }
+
+    .remote-winner-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .remote-winner-name {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #fff;
+      word-break: break-word;
+    }
+
+    .remote-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
     }
 
     .join-card {
@@ -1355,6 +1405,63 @@
         <p class="join-note">หมายเหตุ: หากเปิดในเบราว์เซอร์เดียวกันรายชื่อ คำสั่งหมุน และเสียงแจ้งเตือนจะซิงก์กับหน้าจอวงล้ออัตโนมัติ สำหรับการใช้งานข้ามหลายเครื่องพร้อมกัน แนะนำให้ใช้ลิงก์ Google Form หรือเชื่อมต่อฐานข้อมูลเรียลไทม์เพิ่มเติม</p>
       </div>
     </section>
+
+    <!-- Host Remote View (Control Box Only for Phone) -->
+    <section class="remote-host-view" id="remoteHostView" hidden aria-label="รีโมตผู้ดูแลควบคุมจอใหญ่">
+      <div class="remote-card">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <span class="join-badge" style="margin: 0;">รีโมตผู้ดูแล • Host Remote</span>
+          <span class="firebase-status" id="remoteSyncBadge">กำลังซิงก์...</span>
+        </div>
+
+        <div class="wheel-mode-switch" role="tablist" aria-label="ประเภทวงล้อบนจอใหญ่">
+          <button type="button" class="wheel-mode-btn active" id="remoteModeParticipantsBtn" role="tab" aria-selected="true"><span class="btn-label-stack">วงล้อรายชื่อ<span class="en-sub">Participants</span></span></button>
+          <button type="button" class="wheel-mode-btn" id="remoteModeRulesBtn" role="tab" aria-selected="false"><span class="btn-label-stack">วงล้อกติกาพิเศษ<span class="en-sub">Special Rules</span></span></button>
+        </div>
+
+        <button type="button" id="remoteSpinMainBtn" class="btn btn-primary btn-spin-main" style="width: 100%; padding: 14px 18px;">
+          <span class="btn-label-stack">หมุนวงล้อบนจอใหญ่!<span class="en-sub">Spin Big Screen!</span></span>
+        </button>
+
+        <div class="remote-winner-box" id="remoteWinnerBox" hidden>
+          <span class="remote-winner-title">ผลรอบล่าสุดบนจอใหญ่ (Latest Result)</span>
+          <span class="remote-winner-name" id="remoteWinnerName">-</span>
+          <div class="remote-grid-2">
+            <button type="button" id="remoteRemoveWinnerBtn" class="btn btn-secondary" style="font-size: 0.82rem; padding: 8px;">
+              นำชื่อออก &amp; ปิด
+            </button>
+            <button type="button" id="remoteCloseWinnerBtn" class="btn btn-secondary" style="font-size: 0.82rem; padding: 8px;">
+              ปิดหน้าต่างผล
+            </button>
+          </div>
+        </div>
+
+        <div class="spin-duration-bar">
+          <span class="spin-duration-label" style="text-align: center;">ระดับเวลาการหมุนลุ้นผล<span class="en-sub">Spin Duration Level</span></span>
+          <div class="spin-duration-pills" id="remoteSpinDurationPills" style="width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+            <button type="button" class="spin-level-btn" data-level="1">1. เร็ว (5 วิ)</button>
+            <button type="button" class="spin-level-btn" data-level="2">2. ปานกลาง (8 วิ)</button>
+            <button type="button" class="spin-level-btn active" data-level="3">3. ลุ้นนาน (12 วิ)</button>
+            <button type="button" class="spin-level-btn" data-level="4">4. ลุ้นระทึก (16 วิ)</button>
+            <button type="button" class="spin-level-btn" data-level="5" style="grid-column: 1 / -1;">5. ลุ้นสุดๆ (20 วิ)</button>
+          </div>
+        </div>
+
+        <div class="remote-grid-2">
+          <button type="button" id="remoteLockMobileBtn" class="btn btn-settings btn-remote-lock" style="font-size: 0.84rem; padding: 10px 8px;">
+            <span id="remoteLockMobileLabel" class="btn-label-stack">หมุนจากมือถือ: เปิด<span class="en-sub">Mobile Spin: On</span></span>
+          </button>
+          <button type="button" id="remoteHistoryBtn" class="btn btn-settings" style="font-size: 0.84rem; padding: 10px 8px;">
+            <span id="remoteHistoryLabel" class="btn-label-stack">ประวัติผล (0)<span class="en-sub">Winner History</span></span>
+          </button>
+          <button type="button" id="remoteOpenSettingsBtn" class="btn btn-settings" style="grid-column: 1 / -1; font-size: 0.9rem; padding: 11px;">
+            <span class="btn-label-stack">จัดการรายชื่อ / กติกา / ตั้งค่า<span class="en-sub">Manage Names / Rules / Settings</span></span>
+          </button>
+        </div>
+
+        <p class="mobile-status-text" id="remoteHostStatus" style="text-align: center;"></p>
+      </div>
+    </section>
   </div>
 
   <!-- Settings Modal -->
@@ -1448,6 +1555,7 @@
 
         <div class="qr-actions-row">
           <button type="button" id="useJoinLinkBtn" class="btn btn-secondary" style="font-size: 0.85rem; padding: 8px 12px;">ใช้ลิงก์มุมมองมือถือของเว็บนี้ (?mode=join)</button>
+          <button type="button" id="useRemoteLinkBtn" class="btn btn-secondary" style="font-size: 0.85rem; padding: 8px 12px;">ใช้ลิงก์รีโมตผู้ดูแล (?mode=remote)</button>
           <button type="button" id="copyQrUrlBtn" class="btn btn-secondary" style="font-size: 0.85rem; padding: 8px 12px;" hidden>คัดลอกลิงก์</button>
         </div>
 
@@ -2101,6 +2209,7 @@
 
         lastWinnerIndex = winnerIndex;
         const winnerName = items[winnerIndex];
+        lastWinnerName = winnerName;
         winnerHistory.push({
           round: winnerHistory.length + 1,
           name: winnerName,
@@ -2109,6 +2218,7 @@
         });
         saveHistory();
         syncHistoryUI();
+        if (typeof pushAdminState === 'function') pushAdminState();
 
         winnerBadge.textContent = activeMode === 'rules' ? 'กติกาพิเศษที่ได้' : 'ผู้โชคดีได้รับของขวัญ';
         removeWinnerBtn.textContent = activeMode === 'rules' ? 'นำกติกานี้ออกแล้วหมุนต่อ' : 'นำชื่อนี้ออกแล้วหมุนต่อ';
@@ -2453,6 +2563,25 @@
       const historyListEl = document.getElementById('historyList');
       const historyEmpty = document.getElementById('historyEmpty');
       const clearFirebaseRoomBtn = document.getElementById('clearFirebaseRoomBtn');
+      const useRemoteLinkBtn = document.getElementById('useRemoteLinkBtn');
+
+      const remoteHostView = document.getElementById('remoteHostView');
+      const remoteSyncBadge = document.getElementById('remoteSyncBadge');
+      const remoteModeParticipantsBtn = document.getElementById('remoteModeParticipantsBtn');
+      const remoteModeRulesBtn = document.getElementById('remoteModeRulesBtn');
+      const remoteSpinMainBtn = document.getElementById('remoteSpinMainBtn');
+      const remoteWinnerBox = document.getElementById('remoteWinnerBox');
+      const remoteWinnerName = document.getElementById('remoteWinnerName');
+      const remoteRemoveWinnerBtn = document.getElementById('remoteRemoveWinnerBtn');
+      const remoteCloseWinnerBtn = document.getElementById('remoteCloseWinnerBtn');
+      const remoteSpinDurationPills = document.getElementById('remoteSpinDurationPills');
+      const remoteSpinLevelBtns = Array.from(remoteSpinDurationPills.querySelectorAll('.spin-level-btn'));
+      const remoteLockMobileBtn = document.getElementById('remoteLockMobileBtn');
+      const remoteLockMobileLabel = document.getElementById('remoteLockMobileLabel');
+      const remoteHistoryBtn = document.getElementById('remoteHistoryBtn');
+      const remoteHistoryLabel = document.getElementById('remoteHistoryLabel');
+      const remoteOpenSettingsBtn = document.getElementById('remoteOpenSettingsBtn');
+      const remoteHostStatus = document.getElementById('remoteHostStatus');
 
       let viewMode = 'admin';
       let firebaseUrl = '';
@@ -2461,11 +2590,14 @@
       let firebasePollTimer = null;
       let remoteSpinEnabled = true;
       let winnerHistory = [];
+      let lastWinnerName = '';
+      let lastAdminStateId = '';
       let clearHistoryPending = false;
       let clearHistoryTimer = null;
       let clearFbRoomPending = false;
       let clearFbRoomTimer = null;
       const handledCmdIds = new Set();
+      const handledAdminCmdIds = new Set();
       const handledWinnerIds = new Set();
       let hasInitialAdminPoll = false;
       let hasInitialMobilePoll = false;
@@ -2550,8 +2682,39 @@
                 handleRemoteSpinCommand();
               }
             }
+            if (roomData.adminState && roomData.adminState.stateId && roomData.adminState.stateId !== lastAdminStateId) {
+              lastAdminStateId = roomData.adminState.stateId;
+              if (roomData.adminState.updatedBy === 'remote') {
+                applyAdminState(roomData.adminState);
+              }
+            }
+            if (roomData.adminCmd && roomData.adminCmd.cmdId) {
+              const acid = String(roomData.adminCmd.cmdId);
+              if (!hasInitialAdminPoll) {
+                handledAdminCmdIds.add(acid);
+              } else if (!handledAdminCmdIds.has(acid)) {
+                handledAdminCmdIds.add(acid);
+                handleHostAdminCommand(roomData.adminCmd);
+              }
+            }
           }
           hasInitialAdminPoll = true;
+        } else if (viewMode === 'remote') {
+          const roomData = await fbRequest('', 'GET');
+          if (roomData !== null) {
+            if (!firebaseConnected) {
+              firebaseConnected = true;
+              syncFirebaseUI();
+            }
+            remoteSyncBadge.textContent = 'เชื่อมต่อแล้ว (ซิงก์จอใหญ่)';
+            remoteSyncBadge.classList.add('connected');
+          }
+          if (roomData && typeof roomData === 'object') {
+            if (roomData.adminState && roomData.adminState.stateId && roomData.adminState.stateId !== lastAdminStateId) {
+              lastAdminStateId = roomData.adminState.stateId;
+              applyAdminState(roomData.adminState);
+            }
+          }
         } else {
           const roomData = await fbRequest('', 'GET');
           if (roomData && typeof roomData === 'object') {
@@ -2711,23 +2874,27 @@
 
       function syncViewMode() {
         const isJoin = viewMode === 'join';
-        adminStage.hidden = isJoin;
+        const isRemote = viewMode === 'remote';
+        adminStage.hidden = isJoin || isRemote;
         mobileJoinView.hidden = !isJoin;
-        qrOpenBtn.hidden = isJoin;
-        viewToggleBtn.hidden = isJoin;
-        soundToggleBtn.hidden = isJoin;
-        openSettingsBtn.hidden = isJoin;
+        remoteHostView.hidden = !isRemote;
+        qrOpenBtn.hidden = isJoin || isRemote;
+        viewToggleBtn.hidden = isJoin || isRemote;
+        soundToggleBtn.hidden = isJoin || isRemote;
+        openSettingsBtn.hidden = isJoin || isRemote;
         viewToggleLabel.textContent = isJoin ? 'มุมมองผู้ดูแล (คอม)' : 'มุมมองมือถือ';
-        if (!isJoin) {
+        if (viewMode === 'admin') {
           updateWheelSize();
+        } else if (isRemote) {
+          syncRemoteHostUI();
         }
       }
 
-      function getDefaultJoinUrl() {
+      function getDefaultJoinUrl(mode) {
         try {
           const url = new URL(window.location.href);
           if (url.protocol === 'http:' || url.protocol === 'https:') {
-            url.searchParams.set('mode', 'join');
+            url.searchParams.set('mode', mode || 'join');
             if (firebaseUrl) {
               url.searchParams.set('fb', firebaseUrl);
               url.searchParams.set('room', firebaseRoom);
@@ -2824,7 +2991,7 @@
       });
 
       useJoinLinkBtn.addEventListener('click', () => {
-        const joinUrl = getDefaultJoinUrl();
+        const joinUrl = getDefaultJoinUrl('join');
         if (!joinUrl) {
           qrError.textContent = 'ลิงก์มุมมองมือถือจะสร้างอัตโนมัติเมื่ออัปโหลดขึ้นเว็บ (เช่น GitHub Pages) หรือวางลิงก์ Google Form ด้านบนได้เลย';
           qrError.hidden = false;
@@ -2832,6 +2999,17 @@
         }
         qrUrlInput.value = joinUrl;
         renderQRCode(joinUrl);
+      });
+
+      useRemoteLinkBtn.addEventListener('click', () => {
+        const remoteUrl = getDefaultJoinUrl('remote');
+        if (!remoteUrl) {
+          qrError.textContent = 'ลิงก์รีโมตผู้ดูแลจะสร้างอัตโนมัติเมื่ออัปโหลดขึ้นเว็บ (เช่น Netlify / GitHub Pages)';
+          qrError.hidden = false;
+          return;
+        }
+        qrUrlInput.value = remoteUrl;
+        renderQRCode(remoteUrl);
       });
 
       copyQrUrlBtn.addEventListener('click', async () => {
@@ -2939,8 +3117,11 @@
       let paramRoom = '';
       try {
         const params = new URLSearchParams(window.location.search);
-        if (params.get('mode') === 'join') {
+        const m = params.get('mode');
+        if (m === 'join') {
           viewMode = 'join';
+        } else if (m === 'remote') {
+          viewMode = 'remote';
         }
         paramFb = params.get('fb') || '';
         paramRoom = params.get('room') || '';
@@ -3128,6 +3309,189 @@
         if (e.key === 'Escape') {
           closeModal(historyModal);
         }
+      });
+
+      function pushAdminState() {
+        if (!firebaseUrl || (viewMode !== 'admin' && viewMode !== 'remote')) return;
+        const sid = makeUid();
+        lastAdminStateId = sid;
+        fbRequest('adminState', 'PUT', {
+          stateId: sid,
+          updatedBy: viewMode,
+          participants: participants,
+          specialRules: specialRules,
+          activeMode: activeMode,
+          spinLevel: spinLevel,
+          remoteSpinEnabled: remoteSpinEnabled,
+          lastWinnerName: lastWinnerName,
+          winnerHistory: winnerHistory,
+          ts: Date.now()
+        });
+      }
+
+      function applyAdminState(st) {
+        if (!st || typeof st !== 'object') return;
+        if (Array.isArray(st.participants)) participants = st.participants.filter(s => typeof s === 'string' && s.trim());
+        if (Array.isArray(st.specialRules)) specialRules = st.specialRules.filter(s => typeof s === 'string' && s.trim());
+        if (st.activeMode === 'participants' || st.activeMode === 'rules') {
+          activeMode = st.activeMode;
+        }
+        if (SPIN_LEVELS[Number(st.spinLevel)]) {
+          spinLevel = Number(st.spinLevel);
+        }
+        if (typeof st.remoteSpinEnabled === 'boolean') {
+          remoteSpinEnabled = st.remoteSpinEnabled;
+        }
+        if (typeof st.lastWinnerName === 'string') {
+          lastWinnerName = st.lastWinnerName;
+        }
+        if (Array.isArray(st.winnerHistory)) {
+          winnerHistory = st.winnerHistory;
+        }
+        saveParticipants();
+        saveSpinLevel();
+        saveRemoteSpinSetting();
+        saveHistory();
+        syncUI();
+        syncRemoteSpinUI();
+        syncHistoryUI();
+        if (viewMode === 'admin') {
+          updateWheelSize();
+        } else if (viewMode === 'remote') {
+          syncRemoteHostUI();
+        }
+      }
+
+      function handleHostAdminCommand(cmd) {
+        if (!cmd || !cmd.action || viewMode !== 'admin') return;
+        if (cmd.action === 'spin') {
+          if (!isSpinning && getActiveItems().length > 0) {
+            closeModal(winnerModal);
+            spinWheel();
+          }
+        } else if (cmd.action === 'close_winner') {
+          closeModal(winnerModal);
+          lastWinnerName = '';
+          pushAdminState();
+        } else if (cmd.action === 'remove_winner') {
+          const items = getActiveItems();
+          if (lastWinnerIndex >= 0 && lastWinnerIndex < items.length) {
+            items.splice(lastWinnerIndex, 1);
+            saveParticipants();
+            syncUI();
+            updateWheelSize();
+          }
+          closeModal(winnerModal);
+          lastWinnerName = '';
+          pushAdminState();
+        }
+      }
+
+      async function sendAdminCommand(action) {
+        if (!firebaseUrl) {
+          remoteHostStatus.textContent = 'ยังไม่ได้เชื่อมต่อ Firebase ครับ';
+          return;
+        }
+        const ok = await fbRequest('adminCmd', 'PUT', { cmdId: makeUid(), action: action, ts: Date.now() });
+        remoteHostStatus.textContent = ok ? 'ส่งคำสั่งไปยังจอใหญ่แล้ว!' : 'ส่งคำสั่งไม่สำเร็จ กรุณาลองใหม่';
+        setTimeout(() => {
+          if (remoteHostStatus.textContent === 'ส่งคำสั่งไปยังจอใหญ่แล้ว!') {
+            remoteHostStatus.textContent = '';
+          }
+        }, 2500);
+      }
+
+      function syncRemoteHostUI() {
+        remoteModeParticipantsBtn.classList.toggle('active', activeMode === 'participants');
+        remoteModeRulesBtn.classList.toggle('active', activeMode === 'rules');
+        remoteModeParticipantsBtn.setAttribute('aria-selected', activeMode === 'participants' ? 'true' : 'false');
+        remoteModeRulesBtn.setAttribute('aria-selected', activeMode === 'rules' ? 'true' : 'false');
+
+        remoteSpinLevelBtns.forEach((btn) => {
+          const lvl = Number(btn.dataset.level);
+          btn.classList.toggle('active', lvl === spinLevel);
+        });
+
+        remoteLockMobileBtn.classList.toggle('locked', !remoteSpinEnabled);
+        remoteLockMobileLabel.innerHTML = remoteSpinEnabled
+          ? 'หมุนจากมือถือ: เปิด<span class="en-sub">Mobile Spin: On</span>'
+          : 'หมุนจากมือถือ: ล็อก<span class="en-sub">Mobile Spin: Locked</span>';
+
+        remoteHistoryLabel.innerHTML = `ประวัติผล (${winnerHistory.length})<span class="en-sub">Winner History</span>`;
+
+        if (lastWinnerName) {
+          remoteWinnerBox.hidden = false;
+          remoteWinnerName.textContent = lastWinnerName;
+        } else {
+          remoteWinnerBox.hidden = true;
+        }
+      }
+
+      remoteModeParticipantsBtn.addEventListener('click', () => {
+        if (activeMode === 'participants') return;
+        activeMode = 'participants';
+        settingsTab = 'participants';
+        syncRemoteHostUI();
+        pushAdminState();
+      });
+
+      remoteModeRulesBtn.addEventListener('click', () => {
+        if (activeMode === 'rules') return;
+        activeMode = 'rules';
+        settingsTab = 'rules';
+        syncRemoteHostUI();
+        pushAdminState();
+      });
+
+      remoteSpinMainBtn.addEventListener('click', () => {
+        sendAdminCommand('spin');
+      });
+
+      remoteRemoveWinnerBtn.addEventListener('click', () => {
+        lastWinnerName = '';
+        syncRemoteHostUI();
+        sendAdminCommand('remove_winner');
+      });
+
+      remoteCloseWinnerBtn.addEventListener('click', () => {
+        lastWinnerName = '';
+        syncRemoteHostUI();
+        sendAdminCommand('close_winner');
+      });
+
+      remoteSpinDurationPills.addEventListener('click', (e) => {
+        const btn = e.target.closest('.spin-level-btn');
+        if (!btn) return;
+        const level = Number(btn.dataset.level);
+        if (SPIN_LEVELS[level] && spinLevel !== level) {
+          spinLevel = level;
+          saveSpinLevel();
+          syncRemoteHostUI();
+          pushAdminState();
+        }
+      });
+
+      remoteLockMobileBtn.addEventListener('click', () => {
+        remoteSpinEnabled = !remoteSpinEnabled;
+        saveRemoteSpinSetting();
+        syncRemoteSpinUI();
+        syncRemoteHostUI();
+        if (firebaseUrl) {
+          fbRequest('remoteSpinEnabled', 'PUT', remoteSpinEnabled);
+        }
+        pushAdminState();
+      });
+
+      remoteHistoryBtn.addEventListener('click', () => {
+        clearHistoryPending = false;
+        clearTimeout(clearHistoryTimer);
+        clearHistoryBtn.textContent = 'ล้างประวัติ';
+        syncHistoryUI();
+        openModal(historyModal);
+      });
+
+      remoteOpenSettingsBtn.addEventListener('click', () => {
+        openSettingsForCurrentMode();
       });
 
       loadParticipants();
