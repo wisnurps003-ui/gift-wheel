@@ -53,7 +53,7 @@
       gap: 16px;
       padding: 10px 0 18px;
     }
- 
+
     .brand {
       display: flex;
       align-items: center;
@@ -696,6 +696,47 @@
       border: 1px dashed var(--border);
     }
 
+    .firebase-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      margin-top: 4px;
+    }
+
+    .firebase-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .firebase-status {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--muted);
+    }
+
+    .firebase-status.connected {
+      background: rgba(52, 211, 153, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .firebase-hint {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
     /* Winner Modal */
     .winner-modal {
       text-align: center;
@@ -1128,6 +1169,19 @@
 
         <ul class="participant-list" id="participantList"></ul>
         <div class="list-empty" id="listEmpty">ยังไม่มีรายชื่อ เพิ่มชื่อด้านบนได้เลย</div>
+
+        <div class="firebase-box">
+          <div class="firebase-header">
+            <span class="list-label" style="color: var(--ink);">เชื่อมต่อ Firebase (ซิงก์ข้ามหลายเครื่อง)</span>
+            <span class="firebase-status" id="firebaseStatusBadge">ยังไม่เชื่อมต่อ</span>
+          </div>
+          <input type="url" id="firebaseUrlInput" class="text-input" placeholder="วางลิงก์ Firebase Realtime Database URL ที่นี่..." autocomplete="off" />
+          <div class="input-group">
+            <input type="text" id="firebaseRoomInput" class="text-input" placeholder="ชื่อห้อง (เช่น yuhango-2569)" maxlength="40" autocomplete="off" />
+            <button type="button" id="saveFirebaseBtn" class="btn btn-primary" style="flex-shrink: 0;">เชื่อมต่อ</button>
+          </div>
+          <p class="firebase-hint" id="firebaseHint">สร้าง Realtime Database ใน Firebase Console (โหมด Test) แล้วนำ URL มาวางที่นี่ — ลิงก์ QR มุมมองมือถือจะพ่วงการเชื่อมต่อให้อัตโนมัติ</p>
+        </div>
       </div>
     </div>
   </div>
@@ -1186,6 +1240,8 @@
       const MY_NAME_STORAGE_KEY = 'gift_wheel_my_name_v1';
       const REMOTE_CMD_STORAGE_KEY = 'gift_wheel_remote_cmd_v1';
       const WINNER_EVENT_STORAGE_KEY = 'gift_wheel_winner_event_v1';
+      const FIREBASE_URL_STORAGE_KEY = 'gift_wheel_firebase_url_v1';
+      const FIREBASE_ROOM_STORAGE_KEY = 'gift_wheel_firebase_room_v1';
 
       const SPIN_LEVELS = {
         1: { durationMin: 5000, durationJitter: 800, turnsMin: 7, turnsJitter: 3 },
@@ -1799,6 +1855,9 @@
         } catch (err) {
           // Ignore storage errors
         }
+        if (typeof fbRequest === 'function' && firebaseUrl) {
+          fbRequest('winnerEvent', 'PUT', winnerPayload);
+        }
       }
 
       // Confetti celebration
@@ -2101,7 +2160,169 @@
       const qrCodeContainer = document.getElementById('qrCodeContainer');
       const qrStatusHint = document.getElementById('qrStatusHint');
 
+      const firebaseUrlInput = document.getElementById('firebaseUrlInput');
+      const firebaseRoomInput = document.getElementById('firebaseRoomInput');
+      const saveFirebaseBtn = document.getElementById('saveFirebaseBtn');
+      const firebaseStatusBadge = document.getElementById('firebaseStatusBadge');
+      const firebaseHint = document.getElementById('firebaseHint');
+
       let viewMode = 'admin';
+      let firebaseUrl = '';
+      let firebaseRoom = 'yuhango-2569';
+      let firebaseConnected = false;
+      let firebasePollTimer = null;
+      let lastHandledCmdTs = Date.now();
+      let lastHandledWinnerTs = Date.now();
+      const processedInboxKeys = new Set();
+
+      function normalizeFirebaseUrl(raw) {
+        const trimmed = (raw || '').trim().replace(/\/+$/, '');
+        if (!trimmed) return '';
+        if (!/^https?:\/\//i.test(trimmed)) return '';
+        return trimmed;
+      }
+
+      function fbEndpoint(path) {
+        return `${firebaseUrl}/rooms/${encodeURIComponent(firebaseRoom)}/${path}.json`;
+      }
+
+      async function fbRequest(path, method, body) {
+        if (!firebaseUrl) return null;
+        try {
+          const opts = { method: method || 'GET' };
+          if (body !== undefined && body !== null) {
+            opts.headers = { 'Content-Type': 'application/json' };
+            opts.body = JSON.stringify(body);
+          }
+          const res = await fetch(fbEndpoint(path), opts);
+          if (!res.ok) return null;
+          return await res.json();
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function syncFirebaseUI() {
+        firebaseUrlInput.value = firebaseUrl;
+        firebaseRoomInput.value = firebaseRoom;
+        if (firebaseConnected && firebaseUrl) {
+          firebaseStatusBadge.textContent = 'เชื่อมต่อแล้ว (ออนไลน์)';
+          firebaseStatusBadge.classList.add('connected');
+        } else if (firebaseUrl) {
+          firebaseStatusBadge.textContent = 'รอตรวจสอบการเชื่อมต่อ';
+          firebaseStatusBadge.classList.remove('connected');
+        } else {
+          firebaseStatusBadge.textContent = 'ยังไม่เชื่อมต่อ';
+          firebaseStatusBadge.classList.remove('connected');
+        }
+      }
+
+      async function pollFirebase() {
+        if (!firebaseUrl) return;
+        if (viewMode === 'admin') {
+          const roomData = await fbRequest('', 'GET');
+          if (roomData === null && !firebaseConnected) return;
+          if (!firebaseConnected) {
+            firebaseConnected = true;
+            syncFirebaseUI();
+          }
+          if (roomData && typeof roomData === 'object') {
+            if (roomData.inbox && typeof roomData.inbox === 'object') {
+              let addedAny = false;
+              for (const [key, entry] of Object.entries(roomData.inbox)) {
+                if (processedInboxKeys.has(key)) continue;
+                processedInboxKeys.add(key);
+                const incomingName = entry && typeof entry.name === 'string' ? entry.name.trim() : '';
+                if (incomingName) {
+                  participants.push(incomingName);
+                  addedAny = true;
+                }
+                fbRequest(`inbox/${encodeURIComponent(key)}`, 'DELETE');
+              }
+              if (addedAny) {
+                saveParticipants();
+                syncUI();
+                updateWheelSize();
+              }
+            }
+            if (roomData.remoteCmd && typeof roomData.remoteCmd.ts === 'number') {
+              if (roomData.remoteCmd.ts > lastHandledCmdTs && Date.now() - roomData.remoteCmd.ts < 20000) {
+                lastHandledCmdTs = roomData.remoteCmd.ts;
+                handleRemoteSpinCommand();
+              }
+            }
+          }
+        } else {
+          const winnerEvent = await fbRequest('winnerEvent', 'GET');
+          if (winnerEvent && typeof winnerEvent.ts === 'number') {
+            if (winnerEvent.ts > lastHandledWinnerTs && Date.now() - winnerEvent.ts < 30000) {
+              lastHandledWinnerTs = winnerEvent.ts;
+              handleWinnerBroadcast(winnerEvent);
+            }
+          }
+        }
+      }
+
+      function startFirebasePolling() {
+        if (firebasePollTimer) {
+          clearInterval(firebasePollTimer);
+          firebasePollTimer = null;
+        }
+        if (!firebaseUrl) return;
+        pollFirebase();
+        firebasePollTimer = setInterval(pollFirebase, 1800);
+      }
+
+      async function connectFirebase(url, room) {
+        firebaseUrl = normalizeFirebaseUrl(url);
+        firebaseRoom = (room || 'yuhango-2569').trim() || 'yuhango-2569';
+        try {
+          localStorage.setItem(FIREBASE_URL_STORAGE_KEY, firebaseUrl);
+          localStorage.setItem(FIREBASE_ROOM_STORAGE_KEY, firebaseRoom);
+        } catch (e) {
+          // Ignore storage errors
+        }
+
+        if (!firebaseUrl) {
+          firebaseConnected = false;
+          if (firebasePollTimer) {
+            clearInterval(firebasePollTimer);
+            firebasePollTimer = null;
+          }
+          syncFirebaseUI();
+          return false;
+        }
+
+        const ping = await fbRequest('ping', 'PUT', { ts: Date.now() });
+        firebaseConnected = ping !== null;
+        syncFirebaseUI();
+        if (firebaseConnected) {
+          startFirebasePolling();
+        }
+        return firebaseConnected;
+      }
+
+      saveFirebaseBtn.addEventListener('click', async () => {
+        const rawUrl = firebaseUrlInput.value;
+        const rawRoom = firebaseRoomInput.value;
+        if (!rawUrl.trim()) {
+          await connectFirebase('', rawRoom);
+          firebaseHint.textContent = 'ยกเลิกการเชื่อมต่อ Firebase แล้ว (กลับสู่โหมดออฟไลน์)';
+          return;
+        }
+        if (!normalizeFirebaseUrl(rawUrl)) {
+          firebaseHint.textContent = 'รูปแบบ URL ไม่ถูกต้อง กรุณาวางลิงก์ที่ขึ้นต้นด้วย https://';
+          return;
+        }
+        saveFirebaseBtn.disabled = true;
+        saveFirebaseBtn.textContent = 'กำลังเชื่อมต่อ...';
+        const ok = await connectFirebase(rawUrl, rawRoom);
+        saveFirebaseBtn.disabled = false;
+        saveFirebaseBtn.textContent = 'เชื่อมต่อ';
+        firebaseHint.textContent = ok
+          ? 'เชื่อมต่อ Firebase สำเร็จ! มือถือที่สแกน QR จะส่งชื่อ กดหมุน และรับเสียงเตือนข้ามเครื่องได้ทันที'
+          : 'ไม่สามารถเชื่อมต่อ Firebase ได้ กรุณาตรวจสอบ URL หรือเปิดสิทธิ์อ่าน/เขียน (Test mode) ใน Realtime Database';
+      });
       let myRegisteredName = '';
       try {
         myRegisteredName = localStorage.getItem(MY_NAME_STORAGE_KEY) || '';
@@ -2192,6 +2413,13 @@
           const url = new URL(window.location.href);
           if (url.protocol === 'http:' || url.protocol === 'https:') {
             url.searchParams.set('mode', 'join');
+            if (firebaseUrl) {
+              url.searchParams.set('fb', firebaseUrl);
+              url.searchParams.set('room', firebaseRoom);
+            } else {
+              url.searchParams.delete('fb');
+              url.searchParams.delete('room');
+            }
             return url.toString();
           }
         } catch (e) {
@@ -2241,6 +2469,9 @@
         if (isSpinning) return;
         viewMode = viewMode === 'admin' ? 'join' : 'admin';
         syncViewMode();
+        if (firebaseUrl) {
+          startFirebasePolling();
+        }
       });
 
       qrOpenBtn.addEventListener('click', () => {
@@ -2300,7 +2531,7 @@
         }
       });
 
-      mobileJoinForm.addEventListener('submit', (e) => {
+      mobileJoinForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = mobileJoinInput.value.trim();
         if (!name) {
@@ -2327,6 +2558,9 @@
             // Ignore broadcast errors
           }
         }
+        if (firebaseUrl) {
+          await fbRequest('inbox', 'POST', { name: name, ts: Date.now() });
+        }
         mobileJoinInput.value = '';
         mobileJoinSuccessText.textContent = `ส่งรายชื่อ "${name}" เรียบร้อยแล้ว!`;
         mobileJoinSuccess.hidden = false;
@@ -2335,7 +2569,7 @@
         syncMobilePlayerUI();
       });
 
-      mobileSpinBtn.addEventListener('click', () => {
+      mobileSpinBtn.addEventListener('click', async () => {
         ensureAudioContext();
         playTickSound();
         const cmdPayload = { type: 'remote_spin', by: myRegisteredName || 'mobile', ts: Date.now() };
@@ -2350,6 +2584,9 @@
           localStorage.setItem(REMOTE_CMD_STORAGE_KEY, JSON.stringify(cmdPayload));
         } catch (err) {
           // Ignore storage errors
+        }
+        if (firebaseUrl) {
+          await fbRequest('remoteCmd', 'PUT', cmdPayload);
         }
         mobileSpinStatus.textContent = 'ส่งคำสั่งหมุนวงล้อไปยังหน้าจอหลักแล้ว!';
         setTimeout(() => {
@@ -2379,13 +2616,26 @@
         }
       });
 
+      let paramFb = '';
+      let paramRoom = '';
       try {
         const params = new URLSearchParams(window.location.search);
         if (params.get('mode') === 'join') {
           viewMode = 'join';
         }
+        paramFb = params.get('fb') || '';
+        paramRoom = params.get('room') || '';
       } catch (e) {
         viewMode = 'admin';
+      }
+
+      let savedFb = '';
+      let savedRoom = 'yuhango-2569';
+      try {
+        savedFb = localStorage.getItem(FIREBASE_URL_STORAGE_KEY) || '';
+        savedRoom = localStorage.getItem(FIREBASE_ROOM_STORAGE_KEY) || 'yuhango-2569';
+      } catch (e) {
+        savedFb = '';
       }
 
       loadParticipants();
@@ -2396,6 +2646,13 @@
       updateWheelSize();
       syncMobilePlayerUI();
       syncViewMode();
+      syncFirebaseUI();
+
+      const initialFb = paramFb || savedFb;
+      const initialRoom = paramRoom || savedRoom;
+      if (initialFb) {
+        connectFirebase(initialFb, initialRoom);
+      }
     })();
   </script>
 </body>
