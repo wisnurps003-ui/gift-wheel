@@ -203,8 +203,82 @@
       flex-shrink: 0;
     }
 
-    .btn-sound.muted {
+    .btn-sound.muted,
+    .btn-remote-lock.locked {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .history-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .history-round {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--gold);
+      flex-shrink: 0;
+    }
+
+    .history-name {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-size: 0.76rem;
       color: var(--muted);
+    }
+
+    .history-mode-badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+
+    .security-tip {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      font-size: 0.78rem;
+      color: #fde68a;
+      line-height: 1.45;
     }
 
     .btn-primary {
@@ -1220,6 +1294,14 @@
             <span id="soundToggleLabel" class="btn-label-stack">เสียง: เปิด<span class="en-sub">Sound: On</span></span>
           </button>
 
+          <button type="button" id="remoteSpinToggleBtn" class="btn btn-settings btn-remote-lock" aria-pressed="true" aria-label="เปิดหรือล็อกการหมุนจากมือถือ">
+            <span id="remoteSpinToggleLabel" class="btn-label-stack">หมุนจากมือถือ: เปิด<span class="en-sub">Mobile Spin: On</span></span>
+          </button>
+
+          <button type="button" id="historyOpenBtn" class="btn btn-settings">
+            <span id="historyBtnLabel" class="btn-label-stack">ประวัติผล (0)<span class="en-sub">Winner History</span></span>
+          </button>
+
           <button type="button" id="openSettingsBtn" class="btn btn-settings">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3"></circle>
@@ -1324,6 +1406,12 @@
             <button type="button" id="saveFirebaseBtn" class="btn btn-primary" style="flex-shrink: 0;">เชื่อมต่อ</button>
           </div>
           <p class="firebase-hint" id="firebaseHint">สร้าง Realtime Database ใน Firebase Console (โหมด Test) แล้วนำ URL มาวางที่นี่ — ลิงก์ QR มุมมองมือถือจะพ่วงการเชื่อมต่อให้อัตโนมัติ</p>
+          <div class="security-tip">
+            <strong>ความปลอดภัยหลังจบงาน (Security):</strong> กดปุ่มด้านล่างเพื่อล้างข้อมูลห้องใน Firebase และเข้าไปที่ <em>Firebase Console &rarr; Realtime Database &rarr; Rules</em> เปลี่ยนเป็น <code>".read": false, ".write": false</code> เพื่อปิดฐานข้อมูลครับ
+          </div>
+          <button type="button" id="clearFirebaseRoomBtn" class="btn btn-danger-ghost" style="padding: 8px 12px; font-size: 0.84rem;">
+            ล้างข้อมูลห้องใน Firebase (เมื่อจบงาน)
+          </button>
         </div>
       </div>
     </div>
@@ -1373,6 +1461,24 @@
     </div>
   </div>
 
+  <!-- Winner History Modal -->
+  <div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="historyModalTitle">ประวัติผลการจับฉลาก (Winner History)</h2>
+        <button type="button" class="btn-close" id="closeHistoryBtn" aria-label="ปิดประวัติผล">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="list-header">
+          <span class="list-label" id="historyCountLabel">ทั้งหมด 0 รอบ</span>
+          <button type="button" id="clearHistoryBtn" class="btn btn-danger-ghost" style="padding: 6px 12px; font-size: 0.82rem;" hidden>ล้างประวัติ</button>
+        </div>
+        <ul class="history-list" id="historyList"></ul>
+        <div class="list-empty" id="historyEmpty">ยังไม่มีประวัติการจับฉลากในรอบนี้</div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const STORAGE_KEY = 'gift_wheel_participants_v1';
@@ -1385,6 +1491,12 @@
       const WINNER_EVENT_STORAGE_KEY = 'gift_wheel_winner_event_v1';
       const FIREBASE_URL_STORAGE_KEY = 'gift_wheel_firebase_url_v1';
       const FIREBASE_ROOM_STORAGE_KEY = 'gift_wheel_firebase_room_v1';
+      const REMOTE_SPIN_STORAGE_KEY = 'gift_wheel_remote_spin_v1';
+      const HISTORY_STORAGE_KEY = 'gift_wheel_history_v1';
+
+      function makeUid() {
+        return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      }
 
       const SPIN_LEVELS = {
         1: { durationMin: 5000, durationJitter: 800, turnsMin: 7, turnsJitter: 3 },
@@ -1989,6 +2101,15 @@
 
         lastWinnerIndex = winnerIndex;
         const winnerName = items[winnerIndex];
+        winnerHistory.push({
+          round: winnerHistory.length + 1,
+          name: winnerName,
+          mode: activeMode,
+          time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+        });
+        saveHistory();
+        syncHistoryUI();
+
         winnerBadge.textContent = activeMode === 'rules' ? 'กติกาพิเศษที่ได้' : 'ผู้โชคดีได้รับของขวัญ';
         removeWinnerBtn.textContent = activeMode === 'rules' ? 'นำกติกานี้ออกแล้วหมุนต่อ' : 'นำชื่อนี้ออกแล้วหมุนต่อ';
         winnerNameText.textContent = winnerName;
@@ -1997,7 +2118,7 @@
         playWinSound();
         launchConfetti();
 
-        const winnerPayload = { type: 'winner_announced', winnerName: winnerName, mode: activeMode, ts: Date.now() };
+        const winnerPayload = { type: 'winner_announced', eventId: makeUid(), winnerName: winnerName, mode: activeMode, ts: Date.now() };
         if (typeof syncChannel !== 'undefined' && syncChannel) {
           try {
             syncChannel.postMessage(winnerPayload);
@@ -2321,13 +2442,33 @@
       const firebaseStatusBadge = document.getElementById('firebaseStatusBadge');
       const firebaseHint = document.getElementById('firebaseHint');
 
+      const remoteSpinToggleBtn = document.getElementById('remoteSpinToggleBtn');
+      const remoteSpinToggleLabel = document.getElementById('remoteSpinToggleLabel');
+      const historyOpenBtn = document.getElementById('historyOpenBtn');
+      const historyBtnLabel = document.getElementById('historyBtnLabel');
+      const historyModal = document.getElementById('historyModal');
+      const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+      const historyCountLabel = document.getElementById('historyCountLabel');
+      const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+      const historyListEl = document.getElementById('historyList');
+      const historyEmpty = document.getElementById('historyEmpty');
+      const clearFirebaseRoomBtn = document.getElementById('clearFirebaseRoomBtn');
+
       let viewMode = 'admin';
       let firebaseUrl = '';
       let firebaseRoom = 'yuhango-2569';
       let firebaseConnected = false;
       let firebasePollTimer = null;
-      let lastHandledCmdTs = Date.now();
-      let lastHandledWinnerTs = Date.now();
+      let remoteSpinEnabled = true;
+      let winnerHistory = [];
+      let clearHistoryPending = false;
+      let clearHistoryTimer = null;
+      let clearFbRoomPending = false;
+      let clearFbRoomTimer = null;
+      const handledCmdIds = new Set();
+      const handledWinnerIds = new Set();
+      let hasInitialAdminPoll = false;
+      let hasInitialMobilePoll = false;
       const processedInboxKeys = new Set();
 
       function normalizeFirebaseUrl(raw) {
@@ -2400,21 +2541,36 @@
                 updateWheelSize();
               }
             }
-            if (roomData.remoteCmd && typeof roomData.remoteCmd.ts === 'number') {
-              if (roomData.remoteCmd.ts > lastHandledCmdTs && Date.now() - roomData.remoteCmd.ts < 20000) {
-                lastHandledCmdTs = roomData.remoteCmd.ts;
+            if (roomData.remoteCmd && roomData.remoteCmd.cmdId) {
+              const cid = String(roomData.remoteCmd.cmdId);
+              if (!hasInitialAdminPoll) {
+                handledCmdIds.add(cid);
+              } else if (!handledCmdIds.has(cid)) {
+                handledCmdIds.add(cid);
                 handleRemoteSpinCommand();
               }
             }
           }
+          hasInitialAdminPoll = true;
         } else {
-          const winnerEvent = await fbRequest('winnerEvent', 'GET');
-          if (winnerEvent && typeof winnerEvent.ts === 'number') {
-            if (winnerEvent.ts > lastHandledWinnerTs && Date.now() - winnerEvent.ts < 30000) {
-              lastHandledWinnerTs = winnerEvent.ts;
-              handleWinnerBroadcast(winnerEvent);
+          const roomData = await fbRequest('', 'GET');
+          if (roomData && typeof roomData === 'object') {
+            if (typeof roomData.remoteSpinEnabled === 'boolean' && roomData.remoteSpinEnabled !== remoteSpinEnabled) {
+              remoteSpinEnabled = roomData.remoteSpinEnabled;
+              syncRemoteSpinUI();
+            }
+            const winnerEvent = roomData.winnerEvent;
+            if (winnerEvent && winnerEvent.eventId) {
+              const eid = String(winnerEvent.eventId);
+              if (!hasInitialMobilePoll) {
+                handledWinnerIds.add(eid);
+              } else if (!handledWinnerIds.has(eid)) {
+                handledWinnerIds.add(eid);
+                handleWinnerBroadcast(winnerEvent);
+              }
             }
           }
+          hasInitialMobilePoll = true;
         }
       }
 
@@ -2423,6 +2579,8 @@
           clearInterval(firebasePollTimer);
           firebasePollTimer = null;
         }
+        hasInitialAdminPoll = false;
+        hasInitialMobilePoll = false;
         if (!firebaseUrl) return;
         pollFirebase();
         firebasePollTimer = setInterval(pollFirebase, 1800);
@@ -2486,6 +2644,7 @@
       }
 
       function handleRemoteSpinCommand() {
+        if (!remoteSpinEnabled) return;
         if (viewMode === 'admin' && !isSpinning && getActiveItems().length > 0) {
           closeModal(winnerModal);
           spinWheel();
@@ -2726,9 +2885,13 @@
       });
 
       mobileSpinBtn.addEventListener('click', async () => {
+        if (!remoteSpinEnabled) {
+          mobileSpinStatus.textContent = 'ผู้ดูแลล็อกการหมุนจากมือถือชั่วคราว';
+          return;
+        }
         ensureAudioContext();
         playTickSound();
-        const cmdPayload = { type: 'remote_spin', by: myRegisteredName || 'mobile', ts: Date.now() };
+        const cmdPayload = { type: 'remote_spin', cmdId: makeUid(), by: myRegisteredName || 'mobile', ts: Date.now() };
         if (syncChannel) {
           try {
             syncChannel.postMessage(cmdPayload);
@@ -2794,10 +2957,187 @@
         savedFb = '';
       }
 
+      function loadRemoteSpinSetting() {
+        try {
+          const raw = localStorage.getItem(REMOTE_SPIN_STORAGE_KEY);
+          if (raw === 'false') remoteSpinEnabled = false;
+        } catch (e) {
+          remoteSpinEnabled = true;
+        }
+      }
+
+      function saveRemoteSpinSetting() {
+        try {
+          localStorage.setItem(REMOTE_SPIN_STORAGE_KEY, remoteSpinEnabled ? 'true' : 'false');
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      function syncRemoteSpinUI() {
+        remoteSpinToggleBtn.setAttribute('aria-pressed', remoteSpinEnabled ? 'true' : 'false');
+        remoteSpinToggleBtn.classList.toggle('locked', !remoteSpinEnabled);
+        remoteSpinToggleLabel.innerHTML = remoteSpinEnabled
+          ? 'หมุนจากมือถือ: เปิด<span class="en-sub">Mobile Spin: On</span>'
+          : 'หมุนจากมือถือ: ล็อก<span class="en-sub">Mobile Spin: Locked</span>';
+
+        mobileSpinBtn.disabled = !remoteSpinEnabled;
+        if (!remoteSpinEnabled) {
+          mobileSpinStatus.textContent = 'ผู้ดูแลล็อกการหมุนจากมือถือชั่วคราว (Locked by host)';
+        } else if (mobileSpinStatus.textContent === 'ผู้ดูแลล็อกการหมุนจากมือถือชั่วคราว (Locked by host)') {
+          mobileSpinStatus.textContent = '';
+        }
+      }
+
+      remoteSpinToggleBtn.addEventListener('click', () => {
+        remoteSpinEnabled = !remoteSpinEnabled;
+        saveRemoteSpinSetting();
+        syncRemoteSpinUI();
+        if (firebaseUrl) {
+          fbRequest('remoteSpinEnabled', 'PUT', remoteSpinEnabled);
+        }
+      });
+
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) winnerHistory = parsed;
+          }
+        } catch (e) {
+          winnerHistory = [];
+        }
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(winnerHistory));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      function syncHistoryUI() {
+        const count = winnerHistory.length;
+        historyBtnLabel.innerHTML = `ประวัติผล (${count})<span class="en-sub">Winner History</span>`;
+        historyCountLabel.textContent = `ทั้งหมด ${count} รอบ`;
+        clearHistoryBtn.hidden = count === 0;
+        historyEmpty.hidden = count > 0;
+        historyListEl.innerHTML = '';
+
+        for (let i = winnerHistory.length - 1; i >= 0; i--) {
+          const entry = winnerHistory[i];
+          const li = document.createElement('li');
+          li.className = 'history-item';
+
+          const left = document.createElement('div');
+          left.className = 'history-left';
+
+          const roundBadge = document.createElement('span');
+          roundBadge.className = 'history-round';
+          roundBadge.textContent = `รอบ ${entry.round}`;
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'history-name';
+          nameEl.textContent = entry.name;
+
+          left.appendChild(roundBadge);
+          left.appendChild(nameEl);
+
+          const meta = document.createElement('div');
+          meta.className = 'history-meta';
+
+          const modeBadge = document.createElement('span');
+          modeBadge.className = 'history-mode-badge';
+          modeBadge.textContent = entry.mode === 'rules' ? 'กติกาพิเศษ' : 'รายชื่อ';
+
+          const timeEl = document.createElement('span');
+          timeEl.textContent = entry.time || '';
+
+          meta.appendChild(modeBadge);
+          meta.appendChild(timeEl);
+
+          li.appendChild(left);
+          li.appendChild(meta);
+          historyListEl.appendChild(li);
+        }
+      }
+
+      historyOpenBtn.addEventListener('click', () => {
+        clearHistoryPending = false;
+        clearTimeout(clearHistoryTimer);
+        clearHistoryBtn.textContent = 'ล้างประวัติ';
+        syncHistoryUI();
+        openModal(historyModal);
+      });
+
+      closeHistoryBtn.addEventListener('click', () => closeModal(historyModal));
+      historyModal.addEventListener('click', (e) => {
+        if (e.target === historyModal) closeModal(historyModal);
+      });
+
+      clearHistoryBtn.addEventListener('click', () => {
+        if (!clearHistoryPending) {
+          clearHistoryPending = true;
+          clearHistoryBtn.textContent = 'ยืนยันล้างประวัติ?';
+          clearTimeout(clearHistoryTimer);
+          clearHistoryTimer = setTimeout(() => {
+            clearHistoryPending = false;
+            clearHistoryBtn.textContent = 'ล้างประวัติ';
+          }, 3000);
+          return;
+        }
+        clearHistoryPending = false;
+        clearTimeout(clearHistoryTimer);
+        clearHistoryBtn.textContent = 'ล้างประวัติ';
+        winnerHistory = [];
+        saveHistory();
+        syncHistoryUI();
+      });
+
+      clearFirebaseRoomBtn.addEventListener('click', async () => {
+        if (!firebaseUrl) {
+          firebaseHint.textContent = 'ยังไม่ได้เชื่อมต่อ Firebase ครับ';
+          return;
+        }
+        if (!clearFbRoomPending) {
+          clearFbRoomPending = true;
+          clearFirebaseRoomBtn.textContent = 'กดอีกครั้งเพื่อยืนยันล้างข้อมูลห้องใน Firebase';
+          clearTimeout(clearFbRoomTimer);
+          clearFbRoomTimer = setTimeout(() => {
+            clearFbRoomPending = false;
+            clearFirebaseRoomBtn.textContent = 'ล้างข้อมูลห้องใน Firebase (เมื่อจบงาน)';
+          }, 3500);
+          return;
+        }
+        clearFbRoomPending = false;
+        clearTimeout(clearFbRoomTimer);
+        clearFirebaseRoomBtn.disabled = true;
+        clearFirebaseRoomBtn.textContent = 'กำลังล้างข้อมูลห้อง...';
+        await fbRequest('', 'DELETE');
+        clearFirebaseRoomBtn.disabled = false;
+        clearFirebaseRoomBtn.textContent = 'ล้างข้อมูลห้องเรียบร้อยแล้ว ✓';
+        firebaseHint.textContent = 'ล้างข้อมูลห้องบน Firebase แล้ว — แนะนำให้เข้าไปตั้ง Rules เป็น false ใน Firebase Console หลังจบงานครับ';
+        setTimeout(() => {
+          clearFirebaseRoomBtn.textContent = 'ล้างข้อมูลห้องใน Firebase (เมื่อจบงาน)';
+        }, 3500);
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeModal(historyModal);
+        }
+      });
+
       loadParticipants();
       loadSoundSetting();
       loadSpinLevel();
+      loadRemoteSpinSetting();
+      loadHistory();
       syncSoundUI();
+      syncRemoteSpinUI();
+      syncHistoryUI();
       syncUI();
       updateWheelSize();
       syncMobilePlayerUI();
